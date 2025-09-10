@@ -1,16 +1,14 @@
 from __future__ import annotations
-from typing import List, Optional, Union
+from typing import List, Optional
 import logging
 import httpx
 from pydantic import BaseModel, Field
-from typing import List
 
 # Configure logger
 logger = logging.getLogger(__name__)
 
 class SlackAPIError(Exception):
     """Exception raised when Slack API returns an error"""
-    
     def __init__(self, message: str, error_code: str = None, response: dict = None):
         self.message = message
         self.error_code = error_code
@@ -18,53 +16,76 @@ class SlackAPIError(Exception):
         super().__init__(self.message)
 
 
+# --- Slack-safe models ------------------------------------------------------
 class Profile(BaseModel):
     """
-    Represents a Slack user profile with essential information
+    Represents a Slack user profile. Slack may omit first_name/last_name and
+    several other fields depending on workspace settings & privacy.
+    Make everything optional and ignore unknown fields from Slack.
     """
-    phone: str = Field(description="User's phone number")
-    real_name: str = Field(description="User's real name")
-    display_name: str = Field(description="User's display name")
-    email: str = Field(description="User's email address")
-    huddle_state: str = Field(description="User's huddle state")
-    huddle_state_expiration_ts: int = Field(description="Expiration timestamp for huddle state")
-    first_name: str = Field(description="User's first name")
-    last_name: str = Field(description="User's last name")
-    team: str = Field(description="User's team ID")
+    phone: Optional[str] = Field(default=None, description="User's phone number")
+    real_name: Optional[str] = Field(default=None, description="User's real name")
+    display_name: Optional[str] = Field(default=None, description="User's display name")
+    email: Optional[str] = Field(default=None, description="User's email address")
+    huddle_state: Optional[str] = Field(default=None, description="User's huddle state")
+    huddle_state_expiration_ts: Optional[int] = Field(default=None, description="Expiration timestamp for huddle state")
+    first_name: Optional[str] = Field(default=None, description="User's first name")
+    last_name: Optional[str] = Field(default=None, description="User's last name")
+    team: Optional[str] = Field(default=None, description="User's team ID")
+
+    class Config:
+        extra = "ignore"  # tolerate any extra fields Slack may add
 
 
 class User(BaseModel):
     """
-    Represents a Slack user with comprehensive details
+    Represents a Slack user with comprehensive details.
+    Many fields can be absent depending on admin settings; mark optional.
     """
     id: str = Field(description="User's unique identifier")
-    team_id: str = Field(description="User's team ID")
-    name: str = Field(description="User's name in Slack")
-    deleted: bool = Field(description="Whether the user has been deleted")
-    color: str = Field(description="User's color preference")
-    real_name: str = Field(description="User's real name")
-    tz: str = Field(description="User's timezone")
-    tz_label: str = Field(description="User's timezone label")
-    tz_offset: int = Field(description="User's timezone offset")
-    profile: Profile = Field(description="User's profile details")
-    is_admin: bool = Field(description="Whether the user is an admin")
-    is_owner: bool = Field(description="Whether the user is a workspace owner")
-    is_primary_owner: bool = Field(description="Whether the user is the primary workspace owner")
-    is_restricted: bool = Field(description="Whether the user has restricted access")
-    is_ultra_restricted: bool = Field(description="Whether the user has ultra restricted access")
-    is_bot: bool = Field(description="Whether the user is a bot")
-    is_app_user: bool = Field(description="Whether the user is an application user")
-    updated: int = Field(description="Last updated timestamp")
-    is_email_confirmed: bool = Field(description="Whether the user's email is confirmed")
-    who_can_share_contact_card: str = Field(description="Who can share this user's contact card")
+    team_id: Optional[str] = Field(default=None, description="User's team ID")
+    name: Optional[str] = Field(default=None, description="User's name in Slack")
+    deleted: Optional[bool] = Field(default=None, description="Whether the user has been deleted")
+    color: Optional[str] = Field(default=None, description="User's color preference")
+    real_name: Optional[str] = Field(default=None, description="User's real name")
+    tz: Optional[str] = Field(default=None, description="User's timezone")
+    tz_label: Optional[str] = Field(default=None, description="User's timezone label")
+    tz_offset: Optional[int] = Field(default=None, description="User's timezone offset")
+    profile: Profile = Field(default_factory=Profile, description="User's profile details")
+    is_admin: Optional[bool] = Field(default=None, description="Whether the user is an admin")
+    is_owner: Optional[bool] = Field(default=None, description="Whether the user is a workspace owner")
+    is_primary_owner: Optional[bool] = Field(default=None, description="Whether the user is the primary workspace owner")
+    is_restricted: Optional[bool] = Field(default=None, description="Whether the user has restricted access")
+    is_ultra_restricted: Optional[bool] = Field(default=None, description="Whether the user has ultra restricted access")
+    is_bot: Optional[bool] = Field(default=None, description="Whether the user is a bot")
+    is_app_user: Optional[bool] = Field(default=None, description="Whether the user is an application user")
+    updated: Optional[int] = Field(default=None, description="Last updated timestamp")
+    is_email_confirmed: Optional[bool] = Field(default=None, description="Whether the user's email is confirmed")
+    who_can_share_contact_card: Optional[str] = Field(default=None, description="Who can share this user's contact card")
+
+    class Config:
+        extra = "ignore"
+
+    @property
+    def safe_display_name(self) -> str:
+        """
+        A robust display name that falls back across several fields.
+        """
+        p = self.profile or Profile()
+        return (
+            (p.display_name or "").strip()
+            or (p.real_name or "").strip()
+            or (self.real_name or "").strip()
+            or (self.name or "").strip()
+            or (p.email.split("@", 1)[0] if p.email else "")
+            or self.id
+        )
 
 
 class SlackClient(httpx.AsyncClient):
     """
     Client for interacting with the Slack API using async HTTP requests.
-    
-    This class handles authentication and provides methods for common Slack API operations
-    related to user lookup and user group management.
+    Handles user lookup and user group management.
     """
     bot_token: str
     base_api_url: str = "https://slack.com/api"
@@ -73,11 +94,6 @@ class SlackClient(httpx.AsyncClient):
     def __init__(self, bot_token: str, base_url: str = None, timeout: int = None) -> None:
         """
         Initialize the Slack client with authentication token and optional configuration.
-        
-        Args:
-            bot_token: The Slack bot token used for API authentication
-            base_url: Optional custom base URL for the Slack API
-            timeout: Optional request timeout in seconds
         """
         self.bot_token = bot_token
         if base_url:
@@ -87,36 +103,21 @@ class SlackClient(httpx.AsyncClient):
 
         logger.info(f"Initializing Slack client with base URL: {self.base_api_url}")
         super().__init__(
-            auth=self.auth, 
-            base_url=self.base_api_url, 
+            auth=self.auth,
+            base_url=self.base_api_url,
             timeout=httpx.Timeout(self.timeout_seconds)
         )
 
     def auth(self, request: httpx.Request) -> httpx.Request:
         """
         Add authentication header to outgoing requests.
-        
-        Args:
-            request: The HTTP request to modify
-            
-        Returns:
-            The HTTP request with added authorization header
         """
         request.headers["Authorization"] = f"Bearer {self.bot_token}"
         return request
 
     async def get_user_by_email(self, email: str) -> User:
         """
-        Look up a Slack user by their email address.
-        
-        Args:
-            email: The email address of the user to look up
-            
-        Returns:
-            A User object containing the user's details
-            
-        Raises:
-            SlackAPIError: If the API returns an error or the user is not found
+        Look up a Slack user by their email address. Returns a tolerant User model.
         """
         logger.debug(f"Looking up Slack user with email: {email}")
         try:
@@ -132,37 +133,28 @@ class SlackClient(httpx.AsyncClient):
                     response=resp_data
                 )
 
+            # Use tolerant model so missing first_name/last_name don't crash.
             return User(**resp_data["user"])
         except httpx.HTTPError as e:
             logger.exception(f"HTTP error when looking up user by email: {e}")
             raise SlackAPIError(f"HTTP error when looking up user by email: {str(e)}")
 
-    async def update_user_group(
-        self, groupid: str, user_ids: List[str]
-    ) -> None:
+    async def update_user_group(self, groupid: str, user_ids: List[str]) -> None:
         """
         Update the members of a Slack user group.
-        
-        Args:
-            groupid: The ID of the user group to update
-            user_ids: List of user IDs to add to the group
-            
-        Returns:
-            None on success
-            
-        Raises:
-            SlackAPIError: If the API returns an error
         """
         logger.info(f"Updating user group {groupid} with {len(user_ids)} members")
-        
+
         headers = {"Content-Type": "application/json; charset=utf-8"}
 
         try:
+            # Slack API expects a comma-separated string for users; json works with strings.
+            users_csv = ",".join(user_ids)
             response = await self.post(
                 "/usergroups.users.update",
                 json={
                     "usergroup": groupid,
-                    "users": user_ids,
+                    "users": users_csv,
                 },
                 headers=headers,
             )
@@ -186,19 +178,9 @@ class SlackClient(httpx.AsyncClient):
     async def set_channel_topic(self, channel_id: str, topic: str) -> None:
         """
         Set the topic for a Slack channel.
-        
-        Args:
-            channel_id: The ID of the channel to update
-            topic: The new topic to set for the channel
-            
-        Returns:
-            None on success
-            
-        Raises:
-            SlackAPIError: If the API returns an error
         """
         logger.info(f"Updating channel {channel_id} topic")
-        
+
         headers = {"Content-Type": "application/json; charset=utf-8"}
 
         try:
@@ -230,18 +212,9 @@ class SlackClient(httpx.AsyncClient):
     async def get_channel_topic(self, channel_id: str) -> str:
         """
         Get the current topic for a Slack channel.
-        
-        Args:
-            channel_id: The ID of the channel to get the topic from
-            
-        Returns:
-            The current channel topic as a string
-            
-        Raises:
-            SlackAPIError: If the API returns an error
         """
         logger.debug(f"Getting current topic for channel {channel_id}")
-        
+
         try:
             response = await self.get("/conversations.info", params={"channel": channel_id})
             resp_data = response.json()
@@ -259,7 +232,7 @@ class SlackClient(httpx.AsyncClient):
             channel_topic = resp_data.get("channel", {}).get("topic", {}).get("value", "")
             logger.debug(f"Current topic for channel {channel_id}: {channel_topic}")
             return channel_topic
-            
+
         except httpx.HTTPError as e:
             logger.exception(f"HTTP error when getting channel topic: {e}")
             raise SlackAPIError(f"HTTP error when getting channel topic: {str(e)}")
