@@ -2,7 +2,7 @@ apiVersion: batch/v1
 kind: CronJob
 metadata:
   name: sq-slack-sync
-  namespace: default
+  namespace: ops
 spec:
   concurrencyPolicy: Allow
   failedJobsHistoryLimit: 1
@@ -39,7 +39,7 @@ spec:
                     secretKeyRef:
                       key: SLACK_BOT_TOKEN
                       name: sq-slack-sync
-              image: <your-image-name>:<tag> # NOTE: Replace <your-image-name>:<tag> with your own built or published image
+              image: us.gcr.io/kenect-service-dev/sq-slack-sync:secure 
               imagePullPolicy: IfNotPresent
               name: sq-slack-sync
               resources: {}
