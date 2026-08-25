@@ -1,0 +1,8 @@
+[run]
+# Sonar resolves <source> paths from python_coverage.xml against its own checkout, in a
+# different container. Absolute paths resolve to nothing there and import as 0% coverage
+# rather than as an error, so this must stay True.
+relative_files = True
+omit =
+    tests/*
+    setup.py

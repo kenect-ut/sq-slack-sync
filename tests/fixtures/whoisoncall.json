@@ -1,0 +1,126 @@
+{
+  "data": {
+    "whoIsOncall": [
+      {
+        "oncallParticipants": [
+          {
+            "ID": "000000000000000000000000",
+            "participant": {
+              "ID": "000000000000000000000000",
+              "email": "user4@example.com",
+              "firstName": "Person2",
+              "lastName": "Person3",
+              "name": "Person1"
+            },
+            "type": "user"
+          }
+        ],
+        "schedule": {
+          "ID": 90001,
+          "name": "alpha prod critical Schedule",
+          "paused": false,
+          "tags": [],
+          "teamID": "team-0000000000000000000000"
+        }
+      },
+      {
+        "oncallParticipants": [
+          {
+            "ID": "000000000000000000000001",
+            "participant": {
+              "ID": "000000000000000000000001",
+              "email": "user8@example.com",
+              "firstName": "Person6",
+              "lastName": "Person7",
+              "name": "Person5"
+            },
+            "type": "user"
+          }
+        ],
+        "schedule": {
+          "ID": 90002,
+          "name": "beta prod critical Schedule",
+          "paused": false,
+          "tags": [
+            {
+              "key": "slack-usergroup-id",
+              "value": "S000000BETA"
+            }
+          ],
+          "teamID": "team-0000000000000000000000"
+        }
+      },
+      {
+        "oncallParticipants": [
+          {
+            "ID": "000000000000000000000002",
+            "participant": {
+              "ID": "000000000000000000000002",
+              "email": "user12@example.com",
+              "firstName": "Person10",
+              "lastName": "Person11",
+              "name": "Person9"
+            },
+            "type": "user"
+          }
+        ],
+        "schedule": {
+          "ID": 90003,
+          "name": "gamma prod critical Schedule",
+          "paused": false,
+          "tags": [
+            {
+              "key": "slack-usergroup-id",
+              "value": "S000000GAMMA"
+            }
+          ],
+          "teamID": "team-0000000000000000000000"
+        }
+      },
+      {
+        "oncallParticipants": [
+          {
+            "ID": "0000000000000000delta001",
+            "participant": {
+              "ID": "0000000000000000delta001",
+              "members": [
+                {
+                  "ID": "0000000000000000delta002",
+                  "email": "user20@example.com",
+                  "firstName": "Person20",
+                  "lastName": "Person21",
+                  "name": "Person20"
+                },
+                {
+                  "ID": "0000000000000000delta003",
+                  "email": "user22@example.com",
+                  "firstName": "Person22",
+                  "lastName": "Person23",
+                  "name": "Person22"
+                }
+              ],
+              "name": "Delta Squad"
+            },
+            "type": "squad"
+          }
+        ],
+        "schedule": {
+          "ID": 90004,
+          "name": "delta prod critical Schedule",
+          "paused": false,
+          "tags": [
+            {
+              "key": "slack-usergroup-id",
+              "value": "S000000DELTA"
+            },
+            {
+              "key": "slack-channel-id",
+              "value": "C000000DELTA"
+            }
+          ],
+          "teamID": "team-0000000000000000000000"
+        }
+      }
+    ]
+  }
+}

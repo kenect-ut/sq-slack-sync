@@ -1,0 +1,14 @@
+version: 2.1
+setup: true
+
+orbs:
+  # Pinned to the DEVX-2954 dev orb for review: TYPE=python and the unit/medium
+  # test lanes are not in a released version yet. Revert to @1 before merge.
+  kenect-orb: kenect-ut/kenect-orb@dev:DEVX-2954
+
+workflows:
+  pipeline:
+    jobs:
+      - kenect-orb/assemble-pipeline:
+          name: assemble_pipeline
+          context: universal
